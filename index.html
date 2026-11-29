@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Study Review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:22px 16px 45px}
+header{margin:12px 0 25px}
+h1{font-size:30px;margin:0 0 6px}
+.sub{color:#94a3b8;font-size:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+.stat,.panel,.topic{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:16px}
+.stat strong{display:block;font-size:27px;margin-bottom:4px}
+.stat span{color:#94a3b8;font-size:13px}
+h2{font-size:18px;margin:22px 0 12px}
+input,select,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #475569}
+input,select{width:100%;background:#0f172a;color:white;margin:6px 0 12px}
+button{background:#38bdf8;color:#082f49;border:0;font-weight:700;cursor:pointer}
+button:active{opacity:.8}
+.add{width:100%}
+.topic{margin:10px 0;padding:14px}
+.topic strong{font-size:16px}
+.meta{font-size:13px;color:#94a3b8;margin:7px 0 12px}
+.actions{display:flex;gap:8px;align-items:center}
+.actions select{flex:1;margin:0;min-width:0}
+.actions button{padding:11px}
+.done{background:#22c55e;color:#052e16}
+.delete{background:#475569;color:white}
+.tag{font-size:11px;background:#334155;color:#cbd5e1;padding:5px 8px;border-radius:20px}
+.empty{color:#94a3b8;text-align:center;padding:20px}
+footer{color:#64748b;font-size:12px;text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<header>
+<h1>📚 Study Review</h1>
+<div class="sub">Small steps. Strong memories. Big results.</div>
+</header>
+
+<div class="stats">
+<div class="stat"><strong id="total">0</strong><span>Total topics</span></div>
+<div class="stat"><strong id="due">0</strong><span>Due today or overdue</span></div>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0">＋ Add a subtopic</h2>
+<label>Subject</label>
+<select id="subject">
+<option>Matematik</option>
+<option>Sejarah</option>
+<option>Geografi</option>
+<option>Sains</option>
+<option>RBT</option>
+<option>Bahasa Melayu</option>
+<option>Bahasa Inggeris</option>
+<option>Bahasa Tamil</option>
+</select>
+<label>Subtopic</label>
+<input id="topicName" placeholder="Example: Sejarah 1.1">
+<label>Next review date</label>
+<input id="date" type="date">
+<button class="add" onclick="addTopic()">Add topic</button>
+</div>
+
+<h2>📅 Today's reviews</h2>
+<div id="dueList"></div>
+
+<h2>📖 All topics</h2>
+<div id="allList"></div>
+
+<footer>Your progress is saved on this device.</footer>
+
+<script>
+const KEY="studyReviewV1";
+let topics=JSON.parse(localStorage.getItem(KEY)||"[]");
+
+const initial=[
+["Sains","2.2","2026-11-27"],
+["Sains","1.1","2026-11-27"],
+["Sejarah","1.3","2026-11-27"],
+["RBT","1.2","2026-11-27"],
+["RBT","1.1","2026-11-28"],
+["RBT","1.3","2026-11-28"],
+["Sains","2.3","2026-11-29"],
+["Geografi","1.2","2026-11-30"],
+["Sejarah","1.2","2026-12-01"],
+["Matematik","1.2","2026-12-02"],
+["Matematik","1.1","2026-12-03"],
+["Matematik","1.3","2026-12-05"],
+["Sains","1.2","2026-12-08"],
+["Geografi","1.3","2026-12-11"],
+["Sejarah","1.1","2026-12-13"],
+["Sains","2.1","2026-12-21"],
+["Geografi","1.1","2027-01-01"]
+];
+
+if(!localStorage.getItem(KEY)){
+topics=initial.map((x,i)=>({
+id:i+1,subject:x[0],name:x[1],date:x[2],last:""
+}));
+save();
+}
+
+function save(){
+localStorage.setItem(KEY,JSON.stringify(topics));
+}
+
+function today(){
+const d=new Date();
+return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+
+function showDate(s){
+return new Date(s+"T12:00:00").toLocaleDateString("en-MY",{
+day:"numeric",month:"short",year:"numeric"
+});
+}
+
+function addTopic(){
+const subject=document.getElementById("subject").value;
+const name=document.getElementById("topicName").value.trim();
+const date=document.getElementById("date").value;
+if(!name||!date){alert("Enter a subtopic and review date.");return;}
+topics.push({id:Date.now(),subject,name,date,last:""});
+save();
+document.getElementById("topicName").value="";
+render();
+}
+
+function review(id){
+const interval=Number(document.getElementById("interval-"+id).value);
+const d=new Date(today()+"T12:00:00");
+d.setDate(d.getDate()+interval);
+const next=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const t=topics.find(x=>x.id===id);
+t.last=t.date;
+t.date=next;
+save();
+render();
+}
+
+function removeTopic(id){
+if(!confirm("Delete this topic?"))return;
+topics=topics.filter(x=>x.id!==id);
+save();
+render();
+}
+
+function card(t){
+const isDue=t.date<=today();
+return `<div class="topic">
+<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+<strong>${escapeText(t.subject)} ${escapeText(t.name)}</strong>
+<span class="tag">${isDue?"DUE":"UPCOMING"}</span>
+</div>
+<div class="meta">Next review: ${showDate(t.date)}${t.last?" · Last reviewed: "+showDate(t.last):""}</div>
+<div class="actions">
+<select id="interval-${t.id}">
+${[1,2,4,5,8,12,16,24,56].map(n=>`<option value="${n}" ${n===5?"selected":""}>${n} days</option>`).join("")}
+</select>
+<button class="done" onclick="review(${t.id})">Reviewed ✓</button>
+<button class="delete" onclick="removeTopic(${t.id})">×</button>
+</div>
+</div>`;
+}
+
+function escapeText(s){
+return String(s).replace(/[&<>"']/g,c=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+}
+
+function render(){
+const dueTopics=topics.filter(t=>t.date<=today())
+.sort((a,b)=>a.date.localeCompare(b.date));
+document.getElementById("total").textContent=topics.length;
+document.getElementById("due").textContent=dueTopics.length;
+document.getElementById("dueList").innerHTML=
+dueTopics.length?dueTopics.map(card).join(""):'<div class="empty">🎉 No reviews due today!</div>';
+document.getElementById("allList").innerHTML=
+topics.length?topics.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(card).join(""):'<div class="empty">Add your first topic above.</div>';
+}
+
+render();
+</script>
+</body>
+</html>
